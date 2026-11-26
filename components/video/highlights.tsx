@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { exportReelHardware, hardwareExportPossible } from "@/lib/video/hw-export";
 import { canSaveToPhotos, download, exportReel, isApple, isTouchDevice, releaseEngine, prepareExport, saveToPhotos } from "@/lib/video/ffmpeg";
 import { planExport } from "@/lib/video/export-plan";
 import { Button, Meter, Panel } from "../ui";
@@ -124,7 +125,14 @@ export function Highlights() {
     setExporting(true); setProgress(0); setError(null); setExportStatus("Creating MP4"); setOutput(null);
     try {
       const beatCut=single&&beatMode?beatPlan.cuts.find(c=>c.id===single.id):undefined;
-      const blob = await exportReel(file, single?[beatCut??single]:ranges, p=>{if(generation.current===token)setProgress(p);}, {onStatus:message=>{if(generation.current===token)setExportStatus(message);},precise: plan.precise,frameCounts:single?(beatCut?[beatCut.frames]:undefined):frameCounts});
+      const hwClips=beatMode?null:single?[single]:ranges;
+      let blob:Blob|null=null;
+      if(hwClips&&hardwareExportPossible()){
+        const controller=new AbortController(); fastAbort.current=controller;
+        try{blob=await exportReelHardware(file,hwClips,p=>{if(generation.current===token)setProgress(p);},controller.signal);}
+        catch(err){if(controller.signal.aborted||generation.current!==token)throw err;console.warn("Fast export unavailable, using the software export:",err);setProgress(0);}
+      }
+      if(!blob)blob = await exportReel(file, single?[beatCut??single]:ranges, p=>{if(generation.current===token)setProgress(p);}, {onStatus:message=>{if(generation.current===token)setExportStatus(message);},precise: plan.precise,frameCounts:single?(beatCut?[beatCut.frames]:undefined):frameCounts});
       if (generation.current === token) setOutput({blob,url:URL.createObjectURL(blob),signature:single?`single:${single.id}|${signature}`:signature,name:`${file.name.replace(/\.[^.]+$/,"")}_${single?"clip_"+single.id:"highlights"}.mp4`});
     } catch(err) { if(generation.current===token)setError(err instanceof Error?err.message:"Export failed."); }
     finally { if(generation.current===token){exportJob.current=false;setExporting(false);} }

@@ -18,3 +18,11 @@ test("silent recording and unsupported playback have actionable, separate guidan
  assert.equal(error.code,"no-audio");assert.match(error.message,/manually/i);
  assert.match(PLAYBACK_MESSAGE,/H.264/);assert.match(PLAYBACK_MESSAGE,/Prepare preview/);
 });
+
+test("720p export size fits the frame without upscaling", async () => {
+  const { fit720 } = await import("../lib/video/hw-export.ts");
+  assert.deepEqual(fit720(3840, 2160), { w: 1280, h: 720 });
+  assert.deepEqual(fit720(2160, 3840), { w: 720, h: 1280 });
+  assert.deepEqual(fit720(640, 360), { w: 640, h: 360 });
+  assert.deepEqual(fit720(1920, 1440), { w: 960, h: 720 });
+});
