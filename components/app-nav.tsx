@@ -28,7 +28,7 @@ export function AppNav() {
                       active ? "bg-navy-100 text-navy" : "text-slate hover:bg-paper hover:text-ink"
                     }`}
                   >
-                    {item.label}{item.href==="/tracking"?<span className="ml-2 hidden text-[10px] text-mute sm:inline">In progress</span>:null}
+                    {item.label}{item.href==="/tracking"?<span className="ml-2 hidden text-[10px] text-mute sm:inline">Beta</span>:null}
                   </Link>
                 </li>
               );

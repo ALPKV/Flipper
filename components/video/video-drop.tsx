@@ -52,7 +52,7 @@ export function VideoDrop() {
         onChange={(e) => pick(e.target.files)}
       />
       <p className="max-w-lg text-xs text-mute">
-        Sound-based clipping · all detections kept · video stays on your device
+        Automatic clips · video stays on your device
       </p>
     </div>
   );
