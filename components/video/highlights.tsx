@@ -10,6 +10,12 @@ import {ReelPreview} from "./reel-preview";
 import {beatReel} from "@/lib/video/beat-reel";
 import {reelRanges} from "@/lib/video/reel-ranges";
 import { useVideo } from "./video-context";
+import { MAX_INPUT_BYTES } from "@/lib/video/input-policy";
+
+type SaveHandle = { createWritable: () => Promise<WritableStream & { abort: () => Promise<void> }>; name: string };
+type SavePicker = (o: { suggestedName: string; types: { description: string; accept: Record<string, string[]> }[] }) => Promise<SaveHandle>;
+/** Largest fast export kept in memory when the browser cannot write straight to a file. */
+const FAST_MEMORY_LIMIT = 500e6;
 
 const subscribe = () => () => {};
 const serverFalse = () => false;
@@ -53,6 +59,9 @@ export function Highlights() {
   const bpm=Number(bpmText);
   const validBpm=Number.isFinite(bpm)&&bpm>=40&&bpm<=240;
   const [exporting, setExporting] = useState(false);
+  const [fastChoice,setFastChoice]=useState<boolean|null>(null);
+  const [savedTo,setSavedTo]=useState<string|null>(null);
+  const fastAbort=useRef<AbortController|null>(null);
   const [progress, setProgress] = useState(0);
   const [exportStatus,setExportStatus]=useState("Creating MP4");
   const [error, setError] = useState<string | null>(null);
@@ -75,7 +84,7 @@ export function Highlights() {
   },[v.file]);
   if (forFile !== v.file) {
     setForFile(v.file); setSkip(new Set()); setPinned(new Set());
-    setOutput(null); setExporting(false); setPreviewing(false); setError(null); setUndo(null); setVisibleCount(100);
+    setOutput(null); setExporting(false); setPreviewing(false); setError(null); setUndo(null); setVisibleCount(100); setFastChoice(null); setSavedTo(null);
   }
   if (!v.file) return <VideoDrop />;
   const file = v.file;
@@ -94,7 +103,13 @@ export function Highlights() {
   const duration = v.meta?.duration ?? 1;
   const beatReady=!beatMode||(validBpm&&!!v.meta&&Number.isFinite(v.meta.duration)&&v.meta.duration>0);
   const plan = planExport(file.size, duration, seconds, ranges.length, beatMode?"compact":quality, touch);
-  const signature = (beatMode?`beat:${bpm}:${beats}:${v.settings.offset}|`:"normal|")+quality+"|"+selected.map(c=>`${c.id}:${c.start}:${c.end}`).join("|");
+  // Fast = copy the original video (no re-encode). Default for files over 1 GB; not for beat reels.
+  const fast = !beatMode && (fastChoice ?? file.size > MAX_INPUT_BYTES);
+  // Copied clips start on a keyframe (about 1 s apart on phones), so allow ~1 s extra per clip.
+  const fastBytes = (file.size / Math.max(1, duration)) * (seconds + ranges.length);
+  const canPickFile = typeof window !== "undefined" && "showSaveFilePicker" in window;
+  const fastFits = canPickFile || fastBytes <= FAST_MEMORY_LIMIT;
+  const signature = (beatMode?`beat:${bpm}:${beats}:${v.settings.offset}|`:"normal|")+(fast?"fast":quality)+"|"+selected.map(c=>`${c.id}:${c.start}:${c.end}`).join("|");
   const ready = output && (output.signature===signature || v.clips.some(c=>output.signature===`single:${c.id}|${signature}`)) ? output : null;
   const rows = showAll ? v.clips : v.clips.filter(c=>selectedIds.has(c.id));
   function toggle(id: string) {
@@ -113,6 +128,42 @@ export function Highlights() {
       if (generation.current === token) setOutput({blob,url:URL.createObjectURL(blob),signature:single?`single:${single.id}|${signature}`:signature,name:`${file.name.replace(/\.[^.]+$/,"")}_${single?"clip_"+single.id:"highlights"}.mp4`});
     } catch(err) { if(generation.current===token)setError(err instanceof Error?err.message:"Export failed."); }
     finally { if(generation.current===token){exportJob.current=false;setExporting(false);} }
+  }
+  async function buildFast() {
+    if(exportJob.current||previewing)return;
+    exportJob.current=true;
+    const token = ++generation.current;
+    v.playerRef.current?.pause();
+    const controller=new AbortController(); fastAbort.current=controller;
+    const name=`${file.name.replace(/\.[^.]+$/,"")}_highlights_original.mp4`;
+    let writable: Awaited<ReturnType<SaveHandle["createWritable"]>>|null=null;
+    setError(null); setSavedTo(null); setOutput(null);
+    try {
+      const mb = await import("mediabunny");
+      let target;
+      if (canPickFile) {
+        // Written straight to disk while it is made, so its size is not limited by memory.
+        const handle = await (window as unknown as { showSaveFilePicker: SavePicker }).showSaveFilePicker({ suggestedName: name, types: [{ description: "MP4 video", accept: { "video/mp4": [".mp4"] } }] });
+        writable = await handle.createWritable();
+        target = new mb.StreamTarget(writable as unknown as WritableStream<import("mediabunny").StreamTargetChunk>, { chunked: true });
+        setSavedTo(null);
+      } else target = new mb.BufferTarget();
+      setExporting(true); setProgress(0); setExportStatus("Copying clips");
+      const { exportCopyReel } = await import("@/lib/video/copy-export");
+      await exportCopyReel(new mb.BlobSource(file), ranges, target, p=>{if(generation.current===token)setProgress(p);}, controller.signal);
+      if (generation.current !== token) return;
+      if (writable) setSavedTo(name);
+      else {
+        const buffer=(target as InstanceType<typeof mb.BufferTarget>).buffer;
+        if(!buffer)throw new Error("Export produced no file.");
+        const blob=new Blob([buffer],{type:"video/mp4"});
+        setOutput({blob,url:URL.createObjectURL(blob),signature,name});
+      }
+    } catch(err) {
+      if (writable) await writable.abort().catch(()=>{});
+      if (err instanceof DOMException && err.name === "AbortError") { if(generation.current===token&&controller.signal.aborted)setError("Export canceled. Your choices are still here."); }
+      else if(generation.current===token)setError(err instanceof Error?err.message:"Export failed.");
+    } finally { if(generation.current===token){exportJob.current=false;setExporting(false);} if(fastAbort.current===controller)fastAbort.current=null; }
   }
   return <div className="space-y-5">
     <FileBar disabled={locked}/>
@@ -165,12 +216,15 @@ export function Highlights() {
         </Panel>
         <Panel title="Export reel">
           <p className="text-4xl font-semibold tracking-tight tabular-nums text-ink">{clock(seconds)}</p><p className="mt-2 text-sm">{beatMode?beatPlan.cuts.length:selected.length} {beatMode?"beat-timed hits":"selected clips"} · no time limit</p>
-          <p className="mt-4 text-sm">720p MP4 · stays on this device</p>
-          <p className="mt-2 text-xs text-mute">Estimated size: {Math.ceil(plan.estimatedBytes/1e6)} MB</p>
-          <Button className="mt-4 w-full" tone="gold" disabled={pending || locked || !beatReady || !ranges.length || !plan.fits} onClick={()=>void build()}>{exporting?"Making your reel…":"Create highlights"}</Button>
+          {!beatMode?<div className="mt-4 flex flex-wrap gap-2"><Button size="sm" tone={fast?"ghost":"gold"} disabled={locked} onClick={()=>setFastChoice(false)}>Exact 720p</Button><Button size="sm" tone={fast?"gold":"ghost"} disabled={locked} onClick={()=>setFastChoice(true)}>Original quality, fast</Button></div>:null}
+          <p className="mt-3 text-sm">{fast?"Original quality MP4 · clips may start up to a second early":"720p MP4"} · stays on this device</p>
+          <p className="mt-2 text-xs text-mute">Estimated size: {Math.ceil((fast?fastBytes:plan.estimatedBytes)/1e6)} MB{fast&&canPickFile?" · saved straight to a file you choose":""}</p>
+          <Button className="mt-4 w-full" tone="gold" disabled={pending || locked || !beatReady || !ranges.length || (fast ? !fastFits : !plan.fits)} onClick={()=>void (fast?buildFast():build())}>{exporting?"Making your reel…":"Create highlights"}</Button>
           <p role="status" className="mt-2 text-xs text-mute">{exporting?`${exportStatus} · ${Math.round(progress*100)}%`:engineState}</p>
-          {exporting ? <div className="mt-3"><Meter value={progress} max={1}/><Button className="mt-2" size="sm" tone="ghost" onClick={()=>{generation.current++;releaseEngine();exportJob.current=false;setExporting(false);setError("Export canceled. Your choices are still here.");}}>Cancel export</Button></div> : null}
-          {!plan.fits ? <p className="mt-3 text-sm text-risk">This output exceeds this device&apos;s memory budget. Exclude some candidates before exporting.</p> : null}
+          {exporting ? <div className="mt-3"><Meter value={progress} max={1}/><Button className="mt-2" size="sm" tone="ghost" onClick={()=>{fastAbort.current?.abort();generation.current++;releaseEngine();exportJob.current=false;setExporting(false);setError("Export canceled. Your choices are still here.");}}>Cancel export</Button></div> : null}
+          {!fast && !plan.fits ? <p className="mt-3 text-sm text-risk">This output exceeds this device&apos;s memory budget. Exclude some clips, or use Original quality, fast.</p> : null}
+          {fast && !fastFits ? <p className="mt-3 text-sm text-risk">This export is too big to hold in this browser. Use Chrome or Edge on a computer, or select fewer clips.</p> : null}
+          {savedTo ? <p role="status" className="mt-3 text-sm">Saved as {savedTo}.</p> : null}
           {error ? <p role="alert" className="mt-3 text-sm text-risk">{error}</p> : null}
         </Panel>
         {ready ? <Panel title="Ready to save"><video controls playsInline src={ready.url} className="w-full bg-navy-950"/><p className="my-3 text-xs">One MP4 · {(ready.blob.size/1e6).toFixed(1)} MB</p><Button tone="gold" onClick={()=>download(ready.blob,ready.name)}>Save video</Button>{shareable?<Button tone="ghost" onClick={()=>{void saveToPhotos(ready.blob,ready.name).catch(err=>setError(err instanceof Error?err.message:"Sharing failed."));}}>{isApple()?"Save to Photos":"Share to gallery"}</Button>:null}</Panel> : null}

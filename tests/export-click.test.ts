@@ -22,6 +22,7 @@ function harness(source:string){
   if(id.endsWith("/export-plan"))return {planExport};
   if(id.endsWith("/beat-reel"))return {beatReel};
   if(id.endsWith("/reel-ranges"))return {reelRanges};
+  if(id.endsWith("/input-policy"))return {MAX_INPUT_BYTES:1024**3};
   if(id==="./video-context")return {useVideo:()=>context};
   if(id==="../ui")return {Button:"Button",Panel:"Panel",Meter:"Meter"};
   if(id==="./stage")return {Stage:"Stage"};

@@ -32,11 +32,15 @@ an immediate guard prevents a repeated Export invocation from queuing another jo
 
 ## Limits and compatibility
 
-- Safety caps: **1 GiB input** and **2 hours**. Size is checked before opening a recording;
-  container duration is checked before PCM allocation. These caps are safeguards, not proven
-  capacity on all devices. Trim longer/larger files or re-save them at 1080p/720p locally.
-- Actual prior browser smoke test: **3.2-second 1080x1920 H.264 MP4**. Maximum long-session
-  capacity has not been benchmarked. No phone/browser hardware matrix is claimed.
+- Limits: **up to 64 GB** in desktop Chrome/Edge (large-file mode: only the sound and the chosen
+  clips are read), **1 GB** on phones and other browsers, and **2 hours** everywhere. Measured on a
+  synthetic 1-hour, 5.1 GB iPhone-format file: sound read in 3.3 s, shots found in 22 s (Node).
+- Export: **Exact 720p** (re-encoded, frame-exact) or **Original quality, fast** (copied without
+  re-encoding; clips can start up to ~1 s early because cuts begin on keyframes). Fast export writes
+  straight to a chosen file in Chrome/Edge; elsewhere it is held in memory and limited to 500 MB.
+- Browser checks: a 3.2-second 1080x1920 H.264 MP4, and an 18-minute, 1.5 GB HEVC file in
+  desktop Chrome (analysed; 70-clip fast export made and played back). Real 4K iPhone sessions and
+  the save-to-file dialog have not been tested yet. No phone/browser hardware matrix is claimed.
 - Native synthetic export check: **9-second 320x180 H.264**, 30 fps, 2-second GOP, numbered
   frames and synchronized beeps. See `RELIABILITY-CHECKS.md` for before/after measurements.
 - Phone HEVC/MOV playback depends on browser codec support. Unsupported original playback
