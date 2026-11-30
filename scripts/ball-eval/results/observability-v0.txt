@@ -1,0 +1,49 @@
+behind bowler, 1.6 m | 30 fps | fast | speed 2.1 km/h (rel 60%) | length 0.14 m | line 1.2 cm | stumpsX 1.7 cm | 2σ cover speed 97% | wrong-but-confident speed 0% length 0% | 95 ms | fails 0/0
+behind bowler, 1.6 m | 30 fps | medium | speed 1.9 km/h (rel 97%) | length 0.10 m | line 1.1 cm | stumpsX 1.6 cm | 2σ cover speed 100% | wrong-but-confident speed 0% length 0% | 126 ms | fails 0/0
+behind bowler, 1.6 m | 30 fps | spin | speed 0.8 km/h (rel 100%) | length 0.13 m | line 0.8 cm | stumpsX 2.3 cm | 2σ cover speed 100% | wrong-but-confident speed 0% length 0% | 180 ms | fails 0/0
+behind bowler, 1.6 m | 60 fps | fast | speed 1.5 km/h (rel 100%) | length 0.12 m | line 1.0 cm | stumpsX 2.3 cm | 2σ cover speed 93% | wrong-but-confident speed 0% length 0% | 123 ms | fails 0/0
+behind bowler, 1.6 m | 60 fps | medium | speed 1.4 km/h (rel 100%) | length 0.08 m | line 0.7 cm | stumpsX 1.5 cm | 2σ cover speed 93% | wrong-but-confident speed 0% length 0% | 156 ms | fails 0/0
+behind bowler, 1.6 m | 60 fps | spin | speed 0.7 km/h (rel 100%) | length 0.08 m | line 0.5 cm | stumpsX 1.3 cm | 2σ cover speed 100% | wrong-but-confident speed 0% length 3% | 248 ms | fails 0/0
+behind bowler, 1.6 m | 120 fps | fast | speed 0.9 km/h (rel 97%) | length 0.10 m | line 0.7 cm | stumpsX 2.0 cm | 2σ cover speed 97% | wrong-but-confident speed 0% length 0% | 155 ms | fails 0/0
+behind bowler, 1.6 m | 120 fps | medium | speed 0.8 km/h (rel 100%) | length 0.11 m | line 0.7 cm | stumpsX 1.3 cm | 2σ cover speed 100% | wrong-but-confident speed 0% length 0% | 175 ms | fails 0/0
+behind bowler, 1.6 m | 120 fps | spin | speed 0.8 km/h (rel 100%) | length 0.10 m | line 0.8 cm | stumpsX 1.3 cm | 2σ cover speed 97% | wrong-but-confident speed 0% length 3% | 291 ms | fails 0/0
+behind bowler, 1.6 m | 240 fps | fast | speed 1.0 km/h (rel 100%) | length 0.10 m | line 0.7 cm | stumpsX 1.4 cm | 2σ cover speed 97% | wrong-but-confident speed 0% length 0% | 177 ms | fails 0/0
+behind bowler, 1.6 m | 240 fps | medium | speed 0.9 km/h (rel 100%) | length 0.09 m | line 0.6 cm | stumpsX 1.4 cm | 2σ cover speed 100% | wrong-but-confident speed 0% length 0% | 212 ms | fails 0/0
+behind bowler, 1.6 m | 240 fps | spin | speed 0.6 km/h (rel 100%) | length 0.15 m | line 0.7 cm | stumpsX 2.1 cm | 2σ cover speed 97% | wrong-but-confident speed 0% length 0% | 324 ms | fails 0/0
+behind bowler, 3.5 m | 30 fps | fast | speed 4.6 km/h (rel 20%) | length 0.08 m | line 1.2 cm | stumpsX 2.2 cm | 2σ cover speed 100% | wrong-but-confident speed 0% length 0% | 146 ms | fails 0/0
+behind bowler, 3.5 m | 30 fps | medium | speed 3.4 km/h (rel 30%) | length 0.07 m | line 0.9 cm | stumpsX 2.6 cm | 2σ cover speed 97% | wrong-but-confident speed 0% length 0% | 167 ms | fails 0/0
+behind bowler, 3.5 m | 30 fps | spin | speed 1.2 km/h (rel 100%) | length 0.06 m | line 0.7 cm | stumpsX 2.1 cm | 2σ cover speed 93% | wrong-but-confident speed 3% length 0% | 208 ms | fails 0/0
+behind bowler, 3.5 m | 60 fps | fast | speed 3.5 km/h (rel 47%) | length 0.06 m | line 0.8 cm | stumpsX 2.0 cm | 2σ cover speed 90% | wrong-but-confident speed 0% length 0% | 158 ms | fails 0/0
+behind bowler, 3.5 m | 60 fps | medium | speed 3.1 km/h (rel 60%) | length 0.07 m | line 0.9 cm | stumpsX 1.1 cm | 2σ cover speed 83% | wrong-but-confident speed 0% length 0% | 180 ms | fails 0/0
+behind bowler, 3.5 m | 60 fps | spin | speed 1.0 km/h (rel 100%) | length 0.07 m | line 0.9 cm | stumpsX 2.8 cm | 2σ cover speed 93% | wrong-but-confident speed 0% length 0% | 258 ms | fails 0/0
+behind bowler, 3.5 m | 120 fps | fast | speed 2.8 km/h (rel 83%) | length 0.08 m | line 0.7 cm | stumpsX 1.4 cm | 2σ cover speed 87% | wrong-but-confident speed 3% length 7% | 193 ms | fails 0/0
+behind bowler, 3.5 m | 120 fps | medium | speed 2.8 km/h (rel 100%) | length 0.04 m | line 0.7 cm | stumpsX 1.3 cm | 2σ cover speed 80% | wrong-but-confident speed 7% length 0% | 234 ms | fails 0/0
+behind bowler, 3.5 m | 120 fps | spin | speed 0.6 km/h (rel 100%) | length 0.06 m | line 0.9 cm | stumpsX 1.5 cm | 2σ cover speed 93% | wrong-but-confident speed 3% length 0% | 297 ms | fails 0/0
+behind bowler, 3.5 m | 240 fps | fast | speed 2.0 km/h (rel 93%) | length 0.08 m | line 0.8 cm | stumpsX 1.6 cm | 2σ cover speed 77% | wrong-but-confident speed 0% length 0% | 219 ms | fails 0/0
+behind bowler, 3.5 m | 240 fps | medium | speed 2.1 km/h (rel 100%) | length 0.07 m | line 0.7 cm | stumpsX 1.5 cm | 2σ cover speed 67% | wrong-but-confident speed 7% length 0% | 265 ms | fails 0/0
+behind bowler, 3.5 m | 240 fps | spin | speed 0.5 km/h (rel 100%) | length 0.05 m | line 0.6 cm | stumpsX 2.1 cm | 2σ cover speed 93% | wrong-but-confident speed 0% length 0% | 379 ms | fails 0/0
+side-on, 15 m | 30 fps | fast | speed 2.3 km/h (rel 73%) | length 0.04 m | line 20.0 cm | stumpsX 18.6 cm | 2σ cover speed 80% | wrong-but-confident speed 3% length 0% | 164 ms | fails 0/0
+side-on, 15 m | 30 fps | medium | speed 0.9 km/h (rel 100%) | length 0.06 m | line 11.4 cm | stumpsX 12.9 cm | 2σ cover speed 93% | wrong-but-confident speed 0% length 0% | 185 ms | fails 0/0
+side-on, 15 m | 30 fps | spin | speed 0.4 km/h (rel 100%) | length 0.04 m | line 4.1 cm | stumpsX 16.1 cm | 2σ cover speed 97% | wrong-but-confident speed 0% length 0% | 217 ms | fails 0/0
+side-on, 15 m | 60 fps | fast | speed 1.3 km/h (rel 100%) | length 0.04 m | line 11.8 cm | stumpsX 12.6 cm | 2σ cover speed 83% | wrong-but-confident speed 7% length 0% | 186 ms | fails 0/0
+side-on, 15 m | 60 fps | medium | speed 0.8 km/h (rel 100%) | length 0.03 m | line 8.0 cm | stumpsX 7.3 cm | 2σ cover speed 93% | wrong-but-confident speed 0% length 0% | 207 ms | fails 0/0
+side-on, 15 m | 60 fps | spin | speed 0.4 km/h (rel 100%) | length 0.05 m | line 8.3 cm | stumpsX 18.7 cm | 2σ cover speed 93% | wrong-but-confident speed 0% length 0% | 262 ms | fails 0/0
+side-on, 15 m | 120 fps | fast | speed 1.1 km/h (rel 97%) | length 0.04 m | line 9.8 cm | stumpsX 12.1 cm | 2σ cover speed 93% | wrong-but-confident speed 0% length 0% | 220 ms | fails 0/0
+side-on, 15 m | 120 fps | medium | speed 0.9 km/h (rel 100%) | length 0.04 m | line 10.2 cm | stumpsX 9.6 cm | 2σ cover speed 83% | wrong-but-confident speed 3% length 0% | 266 ms | fails 0/0
+side-on, 15 m | 120 fps | spin | speed 0.7 km/h (rel 100%) | length 0.04 m | line 6.3 cm | stumpsX 10.4 cm | 2σ cover speed 83% | wrong-but-confident speed 0% length 3% | 297 ms | fails 0/0
+side-on, 15 m | 240 fps | fast | speed 1.0 km/h (rel 97%) | length 0.04 m | line 7.9 cm | stumpsX 10.5 cm | 2σ cover speed 93% | wrong-but-confident speed 3% length 0% | 282 ms | fails 0/0
+side-on, 15 m | 240 fps | medium | speed 1.1 km/h (rel 97%) | length 0.04 m | line 9.0 cm | stumpsX 10.5 cm | 2σ cover speed 83% | wrong-but-confident speed 7% length 0% | 370 ms | fails 0/0
+side-on, 15 m | 240 fps | spin | speed 0.4 km/h (rel 100%) | length 0.05 m | line 7.2 cm | stumpsX 13.1 cm | 2σ cover speed 97% | wrong-but-confident speed 0% length 0% | 414 ms | fails 0/0
+behind batter, 3 m | 30 fps | fast | speed 3.5 km/h (rel 10%) | length 0.07 m | line 0.5 cm | stumpsX 2.6 cm | 2σ cover speed 93% | wrong-but-confident speed 0% length 7% | 255 ms | fails 0/0
+behind batter, 3 m | 30 fps | medium | speed 3.1 km/h (rel 33%) | length 0.09 m | line 0.4 cm | stumpsX 2.3 cm | 2σ cover speed 80% | wrong-but-confident speed 7% length 10% | 254 ms | fails 0/0
+behind batter, 3 m | 30 fps | spin | speed 1.9 km/h (rel 93%) | length 0.06 m | line 0.6 cm | stumpsX 2.9 cm | 2σ cover speed 97% | wrong-but-confident speed 0% length 0% | 325 ms | fails 0/0
+behind batter, 3 m | 60 fps | fast | speed 3.3 km/h (rel 43%) | length 0.08 m | line 0.4 cm | stumpsX 1.4 cm | 2σ cover speed 93% | wrong-but-confident speed 0% length 7% | 245 ms | fails 0/0
+behind batter, 3 m | 60 fps | medium | speed 3.3 km/h (rel 63%) | length 0.08 m | line 0.6 cm | stumpsX 2.1 cm | 2σ cover speed 90% | wrong-but-confident speed 3% length 7% | 267 ms | fails 0/0
+behind batter, 3 m | 60 fps | spin | speed 1.2 km/h (rel 100%) | length 0.06 m | line 0.4 cm | stumpsX 2.6 cm | 2σ cover speed 100% | wrong-but-confident speed 0% length 0% | 359 ms | fails 0/0
+behind batter, 3 m | 120 fps | fast | speed 2.5 km/h (rel 57%) | length 0.04 m | line 0.5 cm | stumpsX 1.3 cm | 2σ cover speed 90% | wrong-but-confident speed 0% length 10% | 308 ms | fails 0/0
+behind batter, 3 m | 120 fps | medium | speed 1.5 km/h (rel 87%) | length 0.07 m | line 0.3 cm | stumpsX 1.8 cm | 2σ cover speed 100% | wrong-but-confident speed 0% length 7% | 324 ms | fails 0/0
+behind batter, 3 m | 120 fps | spin | speed 1.1 km/h (rel 100%) | length 0.04 m | line 0.3 cm | stumpsX 2.3 cm | 2σ cover speed 97% | wrong-but-confident speed 0% length 0% | 467 ms | fails 0/0
+behind batter, 3 m | 240 fps | fast | speed 2.9 km/h (rel 73%) | length 0.04 m | line 0.3 cm | stumpsX 1.1 cm | 2σ cover speed 100% | wrong-but-confident speed 0% length 7% | 310 ms | fails 0/0
+behind batter, 3 m | 240 fps | medium | speed 1.6 km/h (rel 90%) | length 0.05 m | line 0.3 cm | stumpsX 1.2 cm | 2σ cover speed 90% | wrong-but-confident speed 7% length 10% | 426 ms | fails 0/0
+behind batter, 3 m | 240 fps | spin | speed 1.3 km/h (rel 100%) | length 0.08 m | line 0.3 cm | stumpsX 3.3 cm | 2σ cover speed 97% | wrong-but-confident speed 3% length 3% | 606 ms | fails 0/0
+done in 415 s
