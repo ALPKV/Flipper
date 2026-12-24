@@ -26,3 +26,10 @@ test("720p export size fits the frame without upscaling", async () => {
   assert.deepEqual(fit720(640, 360), { w: 640, h: 360 });
   assert.deepEqual(fit720(1920, 1440), { w: 960, h: 720 });
 });
+
+test("preview size is at most 480p in either orientation, without upscaling", async () => {
+  const { fit480 } = await import("../lib/video/hw-export.ts");
+  assert.deepEqual(fit480(1920, 1080), { w: 854, h: 480 });
+  assert.deepEqual(fit480(1080, 1920), { w: 480, h: 854 });
+  assert.deepEqual(fit480(640, 360), { w: 640, h: 360 });
+});
