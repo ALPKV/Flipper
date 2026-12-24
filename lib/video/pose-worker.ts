@@ -1,9 +1,12 @@
 import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision";
 import { ALL_FORMATS, BlobSource, CanvasSink, Input } from "mediabunny";
-import { bowlingActions, followThroughActions, type BodyFrame, type PoseAction } from "../tracking/pose-actions";
+import type { PosePart, PoseRow } from "./pose-scan";
 
 const scope=self as unknown as { onmessage: ((event:MessageEvent)=>void)|null; postMessage:(v:unknown)=>void; location:Location };
-scope.onmessage=async ({data}:{data:{file:File;factor:number;hz:number;at?:number[]}})=> {
+const WARM_UP=12;
+// The tracker refuses negative times, and a trimmed video's first shown frame can start just before 0.
+const clock=(t:number)=>(t+1)*1000;
+scope.onmessage=async ({data}:{data:{file:File;part?:PosePart;at?:number[]}})=> {
   let detector:PoseLandmarker|undefined;
   const input=new Input({formats:ALL_FORMATS,source:new BlobSource(data.file)});
   try {
@@ -25,7 +28,7 @@ scope.onmessage=async ({data}:{data:{file:File;factor:number;hz:number;at?:numbe
       let last=-Infinity;
       for await(const frame of sink.canvasesAtTimestamps([...data.at].sort((a,b)=>a-b))){
         if(!frame)continue;
-        const ts=Math.max(frame.timestamp*1000,last+1);last=ts;
+        const ts=Math.max(clock(frame.timestamp),last+1);last=ts;
         const result=detector.detectForVideo(frame.canvas,ts);
         frames.push({t:frame.timestamp,people:result.landmarks.map(l=>({
           wrists:[15,16].map(i=>({x:l[i].x,y:l[i].y,visibility:l[i].visibility??0})),
@@ -34,51 +37,25 @@ scope.onmessage=async ({data}:{data:{file:File;factor:number;hz:number;at?:numbe
       scope.postMessage({result:{frames}});
       return;
     }
-    const duration=await input.computeDuration();
-    if (!Number.isFinite(duration)||duration<=0||duration>7200) throw new Error("Choose a recording shorter than two hours.");
+    const part=data.part!;
     const scale=Math.min(1,720/Math.max(track.displayWidth,track.displayHeight));
     const sink=new CanvasSink(track,{width:Math.round(track.displayWidth*scale),height:Math.round(track.displayHeight*scale),fit:"fill",poolSize:1});
-    const step=data.factor/data.hz;
-    const start=await track.getFirstTimestamp();
-    const timestamps=(function*(){for(let t=start;t<duration;t+=step)yield t;})();
-    let last=-Infinity,nextId=1,decoded=0,withPose=0;
-    const histories=new Map<number,BodyFrame[]>();
-    const identities=new Map<number,{x:number;y:number;size:number;t:number}>();
-    const events:PoseAction[]=[];
-    const observed:number[]=[];
+    // A few frames before this part are tracked but not reported, so bodies are already being
+    // followed at its first frame, as if one worker had scanned the whole video.
+    const begin=Math.max(0,part.from-WARM_UP);
+    const timestamps=(function*(){for(let k=begin;k<part.to;k++)yield part.start+k*part.step;})();
+    let last=-Infinity,k=begin-1,rows:PoseRow[]=[];
     for await(const frame of sink.canvasesAtTimestamps(timestamps)) {
+      k++;
       if (!frame || frame.timestamp<=last) continue;
-      last=frame.timestamp;decoded++;observed.push(last);
-      const result=detector.detectForVideo(frame.canvas,last*1000);
-      if(result.landmarks.length)withPose++;
-      const assigned=new Set<number>();
-      for(const landmarks of result.landmarks) {
-        const joints=[11,12,13,14,15,16,23,24].map(i=>({x:landmarks[i].x,y:landmarks[i].y,visibility:landmarks[i].visibility??0}));
-        const x=(joints[6].x+joints[7].x)/2,y=(joints[6].y+joints[7].y)/2;
-        const size=Math.hypot(x-(joints[0].x+joints[1].x)/2,y-(joints[0].y+joints[1].y)/2);
-        let id=-1,cost=Infinity;
-        for(const [candidate,old] of identities) {
-          if(assigned.has(candidate)||(last-old.t)/data.factor>.6)continue;
-          const jump=Math.hypot(x-old.x,y-old.y),ratio=Math.abs(Math.log(size/old.size));
-          if(jump>.22||ratio>.5)continue;
-          const distance=jump+.15*ratio;
-          if(distance<cost){cost=distance;id=candidate;}
-        }
-        if(id<0)id=nextId++;
-        assigned.add(id);identities.set(id,{x,y,size,t:last});
-        const history=(histories.get(id)??[]).filter(f=>(last-f.t)/data.factor<=3);
-        history.push({t:last,id,joints,aspect:track.displayWidth/track.displayHeight}); histories.set(id,history);
-        for(const event of [...bowlingActions(history,data.factor),...followThroughActions(history,data.factor)]) {
-          const nearby=events.findIndex(e=>e.id===event.id&&Math.abs(e.t-event.t)<1.8*data.factor);
-          if(nearby<0)events.push(event);
-          else if(event.confidence>events[nearby].confidence)events[nearby]=event;
-        }
-      }
-      // Bound memory for full sessions. Only short body histories and detected event snapshots survive.
-      for(const [id,old] of identities)if((last-old.t)/data.factor>3){identities.delete(id);histories.delete(id);}
-      if(decoded%8===0)scope.postMessage({phase:"Following bowling actions",progress:Math.min(.99,last/duration),decoded,withPose});
+      last=frame.timestamp;
+      const result=detector.detectForVideo(frame.canvas,clock(last));
+      if(k<part.from)continue;
+      rows.push({t:last,people:Float32Array.from(result.landmarks.flatMap(l=>
+        [11,12,13,14,15,16,23,24].flatMap(i=>[l[i].x,l[i].y,l[i].visibility??0])))});
+      if(rows.length===8){scope.postMessage({rows,done:k+1-part.from});rows=[];}
     }
-    scope.postMessage({result:{events:events.sort((a,b)=>a.t-b.t),duration,decoded,withPose,observed}});
+    scope.postMessage({rows,done:part.to-part.from,result:true});
   }catch(error){scope.postMessage({error:error instanceof Error?error.message:"Pose analysis failed."});}
   finally{detector?.close();input.dispose();}
 };
