@@ -48,7 +48,9 @@ export function simulate(f: Flight, duration = 1.6, dt = 0.001): Path {
     const np: Vec3 = [p[0] + dt * vm[0], p[1] + dt * vm[1], p[2] + dt * vm[2]];
     const nv: Vec3 = [v[0] + dt * a2[0], v[1] + dt * a2[1], v[2] + dt * a2[2]];
     if (!bounced && np[1] <= BALL_RADIUS_M && nv[1] < 0) {
-      const s = (p[1] - BALL_RADIUS_M) / Math.max(1e-9, p[1] - np[1]);
+      // Clamped: a flight that starts at or below ball height bounces now. Unclamped, a near-zero
+      // vertical step put the bounce thousands of seconds in the past and this loop ran on from there.
+      const s = Math.min(1, Math.max(0, (p[1] - BALL_RADIUS_M) / Math.max(1e-9, p[1] - np[1])));
       const tb = t + s * dt;
       const pb: Vec3 = [p[0] + s * (np[0] - p[0]), BALL_RADIUS_M, p[2] + s * (np[2] - p[2])];
       bounce = { t: f.t0 + tb, X: [pb[0], 0, pb[2]] };

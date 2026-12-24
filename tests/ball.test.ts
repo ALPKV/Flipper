@@ -37,6 +37,13 @@ test("the flight model bounces once and reaches the stumps", () => {
   assert.ok(path.atStumps.t > path.bounce.t);
 });
 
+test("a flight starting below ball height bounces at once, not in the past", () => {
+  for (const vy of [-2, -0.05, 0.0098, 0.00981]) {
+    const path = simulate({ ...flight, X0: [0, 0.03, 1], V0: [0, vy, 30] }, 0.5, 0.002);
+    assert.ok(path.bounce && path.bounce.t >= 0 && path.bounce.t <= 0.002, `vy ${vy}: bounce at ${path.bounce?.t}`);
+  }
+});
+
 test("calibration recovers the camera from tapped stumps and creases", () => {
   const taps = LANDMARKS.map((name) => ({ name, p: project(cam, landmark(name)) }))
     .filter(({ p }) => p.depth > 0 && p.u > 0 && p.u < W && p.v > 0 && p.v < H)
