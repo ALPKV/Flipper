@@ -20,10 +20,10 @@ export function ReelPreview({file,ranges,frameCounts,blockedReason,onBusy}:{file
   const id=++token.current;setBusy(true);running.current=true;onBusy(true);setError("");setProgress(0);setStatus("Preparing preview");
   try{
    let blob:Blob|null=null;
-   // The device's video chip first. Beat-timed reels need exact frame counts, so they stay on the software path.
-   if(!plan.frameCounts&&hardwareExportPossible()){
+   // The device's video chip first.
+   if(hardwareExportPossible()){
     const controller=new AbortController();fastAbort.current=controller;
-    try{blob=await exportReelHardware(file,plan.ranges,p=>{if(id===token.current)setProgress(p);},controller.signal,true);}
+    try{blob=await exportReelHardware(file,plan.ranges,p=>{if(id===token.current)setProgress(p);},controller.signal,{preview:true,frameCounts:plan.frameCounts});}
     catch(err){if(controller.signal.aborted||id!==token.current)throw err;console.warn("Fast preview unavailable, using the software preview:",err);setProgress(0);}
    }
    if(!blob)blob=await exportReel(file,plan.ranges,p=>{if(id===token.current)setProgress(p);},{precise:true,preview:true,frameCounts:plan.frameCounts,onStatus:message=>{if(id===token.current)setStatus(message);}});

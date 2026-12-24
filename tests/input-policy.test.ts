@@ -33,3 +33,22 @@ test("preview size is at most 480p in either orientation, without upscaling", as
   assert.deepEqual(fit480(1080, 1920), { w: 480, h: 854 });
   assert.deepEqual(fit480(640, 360), { w: 640, h: 360 });
 });
+
+test("a beat slot samples every 30 fps frame and holds the edges", async () => {
+  const { slotTimes } = await import("../lib/video/hw-export.ts");
+  const near = (a: number, b: number) => assert.ok(Math.abs(a - b) <= 1e-3 + 1e-9, `${a} vs ${b}`);
+  const plain = slotTimes({ start: 5, end: 7 }, 60);
+  assert.equal(plain.length, 60); near(plain[0], 5); near(plain[59], 5 + 59 / 30);
+  // Hit 0.5 s into the recording, centred in a 2 s slot: half a second is held on the first frame.
+  const early = slotTimes({ start: 0, end: 1.5, padBefore: 0.5 }, 60, 0.02);
+  assert.equal(early[0], 0.02); assert.equal(early[14], 0.02); near(early[30], 0.5);
+});
+
+test("beat export refuses mismatched frame counts instead of dropping a clip", async () => {
+  const { exportHardware } = await import("../lib/video/hw-export.ts");
+  const bad = (clips: { start: number; end: number }[], frameCounts: number[]) =>
+    assert.rejects(exportHardware(null as never, clips, null as never, undefined, undefined, { frameCounts }), /Invalid beat timing/);
+  await bad([{ start: 0, end: 1 }], []);
+  await bad([{ start: 0, end: 1 }, { start: 3, end: 3 }], [30, 30]);
+  await bad([{ start: 0, end: 1 }], [1.5]);
+});
