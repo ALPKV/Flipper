@@ -221,7 +221,7 @@ async function exportReelAttempt(
   file: File,
   clips: ReelRange[],
   onProgress?: (fraction: number) => void,
-  { precise = false, preview = false, frameCounts, lowMemory = false }: { precise?: boolean;preview?:boolean;frameCounts?:number[];lowMemory?:boolean } = {},
+  { precise = false, frameCounts, lowMemory = false }: { precise?: boolean;frameCounts?:number[];lowMemory?:boolean } = {},
 ): Promise<Blob> {
   const token = generation;
   try {
@@ -229,7 +229,7 @@ async function exportReelAttempt(
     if(frameCounts&&(frameCounts.length!==clips.length||frameCounts.some(n=>!Number.isInteger(n)||n<=0)))throw new Error("Invalid beat timing.");
     if(!clips.length)throw new Error("Select at least one clip to export.");
     if(clips.length===1)return await withFile(file,async(ff,path)=>{
-      await cut(ff,path,clips[0].start,clips[0].end-clips[0].start,"/reel.mp4",precise||preview||lowMemory||!!frameCounts,preview||lowMemory?480:720,frameCounts?.[0],clips[0].padBefore,clips[0].padAfter);
+      await cut(ff,path,clips[0].start,clips[0].end-clips[0].start,"/reel.mp4",precise||lowMemory||!!frameCounts,lowMemory?480:720,frameCounts?.[0],clips[0].padBefore,clips[0].padAfter);
       const data=await ff.readFile("/reel.mp4") as Uint8Array;
       const blob=new Blob([data as Uint8Array<ArrayBuffer>],{type:"video/mp4"});
       await ff.deleteFile("/reel.mp4");onProgress?.(1);return blob;
@@ -246,7 +246,7 @@ async function exportReelAttempt(
       }
       await withFile(file,async(ff,path)=>{
         for(let k=from;k<to;k++){
-          await cut(ff,path,clips[k].start,clips[k].end-clips[k].start,"/part.mov",precise||preview||lowMemory||!!frameCounts,preview||lowMemory?480:720,frameCounts?.[k],clips[k].padBefore,clips[k].padAfter);
+          await cut(ff,path,clips[k].start,clips[k].end-clips[k].start,"/part.mov",precise||lowMemory||!!frameCounts,lowMemory?480:720,frameCounts?.[k],clips[k].padBefore,clips[k].padAfter);
           const data=await ff.readFile("/part.mov") as Uint8Array<ArrayBuffer>;
           await ff.deleteFile("/part.mov");
           parts.push({name:`p${k}.mov`,data:new Blob([data],{type:"video/mp4"})});
@@ -278,7 +278,7 @@ async function exportReelAttempt(
 }
 
 export async function exportReel(file:File,clips:ReelRange[],onProgress?:(fraction:number)=>void,
- options:{precise?:boolean;preview?:boolean;frameCounts?:number[];onStatus?:(message:string)=>void}={}):Promise<Blob>{
+ options:{precise?:boolean;frameCounts?:number[];onStatus?:(message:string)=>void}={}):Promise<Blob>{
  const token=generation;
  const ranges=reelRanges(clips);
  if(!options.frameCounts){

@@ -10,7 +10,7 @@ export function largeFilesSupported():boolean{
  return !touch;
 }
 export const NO_AUDIO_MESSAGE="This video has no audio track, so sounds cannot be detected. Choose a recording with sound, or add clips manually using the original recording controls.";
-export const PLAYBACK_MESSAGE="This browser cannot play the original video (some iPhone HEVC/MOV recordings need codec support). Sound analysis may still work: use Prepare preview for a local H.264 preview. If that also fails, convert the recording to H.264 MP4 on your device.";
+export const PLAYBACK_MESSAGE="This browser cannot play the original video (some iPhone HEVC/MOV recordings need codec support). Sound analysis may still work: choose Exact 720p, then Create highlights, to make an H.264 copy you can play. If that also fails, convert the recording to H.264 MP4 on your device.";
 export class RecordingInputError extends Error{
  code:"size"|"duration"|"video"|"no-audio";
  constructor(code:"size"|"duration"|"video"|"no-audio",message:string){super(message);this.code=code;this.name="RecordingInputError";}

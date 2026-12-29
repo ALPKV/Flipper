@@ -7,14 +7,13 @@ import type { ReelRange } from "./reel-ranges";
  * software encoder. Same result as the old path: exact cuts, at most 720p and 30 fps,
  * 1.5 Mbit/s video and 96 kbit/s AAC sound, clips back to back. Throws `HardwareUnavailable`
  * when this browser cannot do it, so the caller can fall back to the software export.
- * The reel preview uses the same path at 480p and 700 kbit/s. Beat reels pass `frameCounts`: each
- * clip then fills exactly that many 30 fps frames, with sound cut to the same grid.
+ * Beat reels pass `frameCounts`: each clip then fills exactly that many 30 fps frames, with sound cut to the same grid.
  */
 export class HardwareUnavailable extends Error {}
 
-const BITRATE = 1_500_000, PREVIEW_BITRATE = 700_000, AUDIO_BITRATE = 96_000, MAX_FPS = 30;
+const BITRATE = 1_500_000, AUDIO_BITRATE = 96_000, MAX_FPS = 30;
 
-export type HardwareOptions = { preview?: boolean; frameCounts?: number[] };
+export type HardwareOptions = { frameCounts?: number[] };
 
 /**
  * Source time shown by each 30 fps frame of a beat slot. Times before the first or past the last
@@ -33,16 +32,7 @@ export function hardwareExportPossible(): boolean {
 
 /** Fit inside 1280x720 (or 720x1280), never upscaling, with even sides. */
 export function fit720(w: number, h: number): { w: number; h: number } {
-  return fitWithin(w, h, 1280, 720);
-}
-
-/** The preview's size: inside 854x480 (or 480x854). */
-export function fit480(w: number, h: number): { w: number; h: number } {
-  return fitWithin(w, h, 854, 480);
-}
-
-function fitWithin(w: number, h: number, long: number, short: number): { w: number; h: number } {
-  const s = Math.min(1, (w >= h ? long : short) / w, (w >= h ? short : long) / h);
+  const s = Math.min(1, (w >= h ? 1280 : 720) / w, (w >= h ? 720 : 1280) / h);
   const even = (n: number) => Math.max(2, 2 * Math.round((n * s) / 2));
   return { w: even(w), h: even(h) };
 }
@@ -56,8 +46,8 @@ export async function exportReelHardware(file: File, clips: ReelRange[], onProgr
 }
 
 export async function exportHardware(source: Source, clips: ReelRange[], target: Target,
-  onProgress: (f: number) => void = () => {}, signal?: AbortSignal, { preview = false, frameCounts }: HardwareOptions = {}): Promise<void> {
-  const bitrate = preview ? PREVIEW_BITRATE : BITRATE;
+  onProgress: (f: number) => void = () => {}, signal?: AbortSignal, { frameCounts }: HardwareOptions = {}): Promise<void> {
+  const bitrate = BITRATE;
   const valid = (c: ReelRange) => Number.isFinite(c.start) && Number.isFinite(c.end) && c.start >= 0 && c.end > c.start;
   // A beat reel never drops a clip: that would shift every later hit off its beat.
   if (frameCounts && (frameCounts.length !== clips.length || !clips.every(valid) || frameCounts.some((n) => !Number.isInteger(n) || n <= 0)))
@@ -73,7 +63,7 @@ export async function exportHardware(source: Source, clips: ReelRange[], target:
     const audioOk = !!at && (await at.canDecode())
       && await canEncodeAudio("aac", { numberOfChannels: at.numberOfChannels, sampleRate: at.sampleRate, bitrate: AUDIO_BITRATE });
     if (at && !audioOk) throw new HardwareUnavailable("Cannot encode AAC sound here.");
-    const size = (preview ? fit480 : fit720)(vt.displayWidth, vt.displayHeight);
+    const size = fit720(vt.displayWidth, vt.displayHeight);
     if (!(await canEncodeVideo("avc", { width: size.w, height: size.h, bitrate })))
       throw new HardwareUnavailable("Cannot encode H.264 here.");
 

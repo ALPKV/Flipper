@@ -19,11 +19,11 @@ upload endpoints or cloud video processing.
    It is repeatable without further halving the selection; **Select all** restores every entry.
 6. Optionally enter a song's BPM and one hit every 1, 2, 4 or 8 beats. No song upload is needed.
    Add music later in a reel editor and align its beat with the first output hit time shown.
-7. Prepare a local 480p preview (first 90 seconds only), then create and explicitly save one
-   720p MP4. Full export selection is independent of the preview cap.
+7. Create highlights, watch the finished reel, then save it. The default is **Original quality,
+   fast**; **Exact 720p** is one tap away. Beat sync always uses the 720p export.
 
-Exports re-encode exact 30 fps cuts. The old keyframe-copy option was removed after a synthetic
-regression showed cuts starting 21-39 frames early. Intermediate clips use lossless ALAC audio in MOV;
+Exact 720p exports re-encode exact 30 fps cuts; the fast default copies on keyframes instead
+(see below). Intermediate clips use lossless ALAC audio in MOV;
 AAC is encoded once at final assembly to avoid accumulating encoder delay. Video-only concat
 copying is safe here because those intermediates have matching codec, dimensions and timebase.
 Memory-bounded worker batches and one smaller 480p retry remain; these cannot remove a device's
@@ -36,15 +36,16 @@ an immediate guard prevents a repeated Export invocation from queuing another jo
   clips are read), **1 GB** on phones and other browsers, and **2 hours** everywhere. Measured on a
   synthetic 1-hour, 5.1 GB iPhone-format file: sound read in 3.3 s, shots found in 22 s (Node).
 - Export: **Exact 720p** (re-encoded, frame-exact) or **Original quality, fast** (copied without
-  re-encoding; clips can start up to ~1 s early because cuts begin on keyframes). Fast export writes
-  straight to a chosen file in Chrome/Edge; elsewhere it is held in memory and limited to 500 MB.
+  re-encoding; clips can start up to ~1 s early because cuts begin on keyframes). Fast is the default.
+  Up to about 500 MB it is held in memory so you can watch it before saving; bigger reels are written
+  straight to a chosen file (Chrome/Edge only) and played back from there.
 - Browser checks: a 3.2-second 1080x1920 H.264 MP4, and an 18-minute, 1.5 GB HEVC file in
   desktop Chrome (analysed; 70-clip fast export made and played back). Real 4K iPhone sessions and
   the save-to-file dialog have not been tested yet. No phone/browser hardware matrix is claimed.
 - Native synthetic export check: **9-second 320x180 H.264**, 30 fps, 2-second GOP, numbered
   frames and synchronized beeps. See `RELIABILITY-CHECKS.md` for before/after measurements.
 - Phone HEVC/MOV playback depends on browser codec support. Unsupported original playback
-  shows a message and offers the local H.264 preview path; if export also cannot decode the
+  shows a message and suggests the 720p export; if export also cannot decode the
   source, convert it to H.264 MP4 on your device. No footage is uploaded for conversion.
 - Container display dimensions include rotation. Exact exports let FFmpeg apply rotation and
   convert variable frame rate to 30 fps; duration comes from presentation timestamps.

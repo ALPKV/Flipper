@@ -15,7 +15,7 @@ function harness(source:string){
  const context={file,clips:[{id:"one",start:1,end:4,contact:2.5}],meta:{duration:10},settings:{offset:0,leadIn:1.5,length:3,groupEchoes:true,echoGap:.6},audio:{status:"ready"},playerRef:{current:null}};
  const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
  const api={} as {Highlights:()=>unknown};
- runInNewContext(compiled,{exports:api,URL,Blob,Set,Map,require:(id:string)=>{
+ runInNewContext(compiled,{exports:api,URL,Blob,Set,Map,AbortController,DOMException,require:(id:string)=>{
   if(id==="react")return {useState:(v:unknown)=>[v,()=>{}],useRef:(v:unknown)=>({current:v}),useEffect:()=>{},useSyncExternalStore:()=>false};
   if(id==="react/jsx-runtime")return {jsx,jsxs,Fragment};
   if(id.endsWith("/ffmpeg"))return {exportReel:()=>{calls++;return pending;}};
@@ -28,7 +28,8 @@ function harness(source:string){
   if(id==="../ui")return {Button:"Button",Panel:"Panel",Meter:"Meter"};
   if(id==="./stage")return {Stage:"Stage"};
   if(id==="./video-drop")return {FileBar:"FileBar",VideoDrop:"VideoDrop",clock:String};
-  if(id==="./reel-preview")return {ReelPreview:"ReelPreview"};
+  if(id==="mediabunny")return {BlobSource:class{},BufferTarget:class{},StreamTarget:class{}};
+  if(id.endsWith("/copy-export"))return {exportCopyReel:()=>{calls++;return pending;}};
   throw new Error(id);
  }});
  const walk=(node:unknown):{props:{children?:unknown;onClick?:()=>void}}[]=>{
@@ -44,7 +45,9 @@ function harness(source:string){
 
 test("two export clicks before a re-render start only one job",async()=>{
  const current=harness(readFileSync(new URL("../components/video/highlights.tsx",import.meta.url),"utf8"));
- current.click();current.click();assert.equal(current.calls(),1);
+ current.click();current.click();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(current.calls(),1);
  current.finish();await new Promise(resolve=>setImmediate(resolve));
 });
 
