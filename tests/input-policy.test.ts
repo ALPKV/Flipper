@@ -16,7 +16,7 @@ test("file size and duration are bounded before allocating decoded audio",()=>{
 test("silent recording and unsupported playback have actionable, separate guidance",()=>{
  const error=new RecordingInputError("no-audio",NO_AUDIO_MESSAGE);
  assert.equal(error.code,"no-audio");assert.match(error.message,/manually/i);
- assert.match(PLAYBACK_MESSAGE,/H.264/);assert.match(PLAYBACK_MESSAGE,/Prepare preview/);
+ assert.match(PLAYBACK_MESSAGE,/H.264/);assert.match(PLAYBACK_MESSAGE,/Create highlights/);
 });
 
 test("720p export size fits the frame without upscaling", async () => {
@@ -25,13 +25,6 @@ test("720p export size fits the frame without upscaling", async () => {
   assert.deepEqual(fit720(2160, 3840), { w: 720, h: 1280 });
   assert.deepEqual(fit720(640, 360), { w: 640, h: 360 });
   assert.deepEqual(fit720(1920, 1440), { w: 960, h: 720 });
-});
-
-test("preview size is at most 480p in either orientation, without upscaling", async () => {
-  const { fit480 } = await import("../lib/video/hw-export.ts");
-  assert.deepEqual(fit480(1920, 1080), { w: 854, h: 480 });
-  assert.deepEqual(fit480(1080, 1920), { w: 480, h: 854 });
-  assert.deepEqual(fit480(640, 360), { w: 640, h: 360 });
 });
 
 test("a beat slot samples every 30 fps frame and holds the edges", async () => {
