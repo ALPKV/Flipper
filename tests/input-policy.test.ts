@@ -13,6 +13,16 @@ test("file size and duration are bounded before allocating decoded audio",()=>{
  assert.throws(()=>validateRecording(10*1024**3,MAX_INPUT_SECONDS+1,true),/shorter sessions/i);
  assert.throws(()=>validateRecording(100,MAX_INPUT_SECONDS+1),/shorter sessions/i);
 });
+test("a phone with WebCodecs takes a full-size 20-minute session; an old browser keeps the 1 GB limit",()=>{
+ const g=globalThis as {window?:unknown};
+ try{
+  g.window={AudioDecoder:class{},VideoDecoder:class{},matchMedia:()=>({matches:true})};
+  assert.equal(largeFilesSupported(),true);
+  assert.doesNotThrow(()=>validateRecording(2.6e9,1200));
+  g.window={VideoDecoder:class{}};
+  assert.throws(()=>validateRecording(2.6e9,1200),/1 GB/);
+ }finally{delete g.window;}
+});
 test("silent recording and unsupported playback have actionable, separate guidance",()=>{
  const error=new RecordingInputError("no-audio",NO_AUDIO_MESSAGE);
  assert.equal(error.code,"no-audio");assert.match(error.message,/manually/i);

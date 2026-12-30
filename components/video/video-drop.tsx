@@ -42,7 +42,7 @@ export function VideoDrop() {
         </p>
       </div>
       {loadError?<p role="alert" className="max-w-lg text-sm text-risk">{loadError}</p>:null}
-      <details className="max-w-lg text-xs text-mute"><summary>Recording limits and compatibility</summary><p className="mt-2">{INPUT_GUIDANCE}</p><p className="mt-2">Use H.264 MP4 for the widest compatibility. Browser smoke-tested with a 3.2-second 1080p H.264 clip; maximum long-session capacity has not been benchmarked. Synthetic export checks are documented in the README.</p></details>
+      <details className="max-w-lg text-xs text-mute"><summary>Recording limits and compatibility</summary><p className="mt-2">{INPUT_GUIDANCE}</p><p className="mt-2">Use H.264 MP4 for the widest compatibility. Timed with synthetic 20-minute 1080p sessions in desktop Chromium; not yet timed on a phone.</p></details>
       <Button tone="navy" onClick={() => input.current?.click()}>Choose video</Button>
       <input
         ref={input}

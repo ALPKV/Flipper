@@ -1,5 +1,6 @@
-import { ALL_FORMATS, AudioSample, AudioSampleSink, AudioSampleSource, BlobSource, BufferTarget, CanvasSource, Input, Mp4OutputFormat,
+import { ALL_FORMATS, AudioSample, AudioSampleSink, AudioSampleSource, BufferTarget, CanvasSource, Input, Mp4OutputFormat,
   Output, VideoSampleSink, canEncodeAudio, canEncodeVideo, type Source, type Target } from "mediabunny";
+import { fileSource } from "./file-source.ts";
 import type { ReelRange } from "./reel-ranges";
 
 /**
@@ -40,7 +41,7 @@ export function fit720(w: number, h: number): { w: number; h: number } {
 export async function exportReelHardware(file: File, clips: ReelRange[], onProgress?: (f: number) => void,
   signal?: AbortSignal, options: HardwareOptions = {}): Promise<Blob> {
   const target = new BufferTarget();
-  await exportHardware(new BlobSource(file), clips, target, onProgress, signal, options);
+  await exportHardware(fileSource(file), clips, target, onProgress, signal, options);
   if (!target.buffer) throw new Error("Export produced no file.");
   return new Blob([target.buffer], { type: "video/mp4" });
 }

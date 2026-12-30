@@ -6,7 +6,7 @@ import ts from "typescript";
 import {jsx,jsxs,Fragment} from "react/jsx-runtime";
 import {beatReel} from "../lib/video/beat-reel.ts";
 import {reelRanges} from "../lib/video/reel-ranges.ts";
-import {planExport} from "../lib/video/export-plan.ts";
+import {fastMemoryLimit,planExport} from "../lib/video/export-plan.ts";
 
 function harness(source:string){
  let calls=0,finish!:(value:Blob)=>void;
@@ -19,7 +19,7 @@ function harness(source:string){
   if(id==="react")return {useState:(v:unknown)=>[v,()=>{}],useRef:(v:unknown)=>({current:v}),useEffect:()=>{},useSyncExternalStore:()=>false};
   if(id==="react/jsx-runtime")return {jsx,jsxs,Fragment};
   if(id.endsWith("/ffmpeg"))return {exportReel:()=>{calls++;return pending;}};
-  if(id.endsWith("/export-plan"))return {planExport};
+  if(id.endsWith("/export-plan"))return {planExport,fastMemoryLimit};
   if(id.endsWith("/beat-reel"))return {beatReel};
   if(id.endsWith("/reel-ranges"))return {reelRanges};
   if(id.endsWith("/input-policy"))return {MAX_INPUT_BYTES:1024**3};
@@ -29,6 +29,8 @@ function harness(source:string){
   if(id==="./stage")return {Stage:"Stage"};
   if(id==="./video-drop")return {FileBar:"FileBar",VideoDrop:"VideoDrop",clock:String};
   if(id==="mediabunny")return {BlobSource:class{},BufferTarget:class{},StreamTarget:class{}};
+  if(id.endsWith("/file-source"))return {fileSource:()=>({})};
+  if(id.endsWith("/blob-target"))return {BlobParts:class{writable={};blob(){return new Blob(["video"]);}}};
   if(id.endsWith("/copy-export"))return {exportCopyReel:()=>{calls++;return pending;}};
   throw new Error(id);
  }});

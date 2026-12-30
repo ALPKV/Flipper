@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { exportReelHardware, hardwareExportPossible } from "@/lib/video/hw-export";
 import { canSaveToPhotos, download, exportReel, isApple, isTouchDevice, releaseEngine, saveToPhotos } from "@/lib/video/ffmpeg";
-import { planExport } from "@/lib/video/export-plan";
+import { fastMemoryLimit, planExport } from "@/lib/video/export-plan";
 import { Button, Meter, Panel } from "../ui";
 import { Stage } from "./stage";
 import { FileBar, VideoDrop, clock } from "./video-drop";
@@ -13,9 +13,6 @@ import { useVideo } from "./video-context";
 
 type SaveHandle = { getFile: () => Promise<File>; createWritable: () => Promise<WritableStream & { abort: () => Promise<void> }>; name: string };
 type SavePicker = (o: { suggestedName: string; types: { description: string; accept: Record<string, string[]> }[] }) => Promise<SaveHandle>;
-/** Largest fast export kept in memory. Bigger ones are written straight to a file (Chrome/Edge only). */
-const FAST_MEMORY_LIMIT = 1e3;
-
 const subscribe = () => () => {};
 const serverFalse = () => false;
 
@@ -71,6 +68,7 @@ export function Highlights() {
   const generation = useRef(0);
   const exportJob=useRef(false);
   const touch = useSyncExternalStore(subscribe, isTouchDevice, serverFalse);
+  const hardware = useSyncExternalStore(subscribe, hardwareExportPossible, serverFalse);
   useEffect(() => () => { cancelScan(); generation.current++; releaseEngine(); }, [cancelScan]);
   useEffect(() => () => { if (output) URL.revokeObjectURL(output.url); }, [output]);
   useEffect(() => { generation.current++; exportJob.current=false; }, [v.file]);
@@ -95,12 +93,14 @@ export function Highlights() {
   const seconds = frameCounts?frameCounts.reduce((n,v)=>n+v/30,0):ranges.reduce((n,c)=>n+c.end-c.start,0);
   const duration = v.meta?.duration ?? 1;
   const beatReady=!beatMode||(validBpm&&!!v.meta&&Number.isFinite(v.meta.duration)&&v.meta.duration>0);
-  const plan = planExport(file.size, duration, seconds, ranges.length, beatMode?"compact":quality, touch);
+  const plan = planExport(file.size, duration, seconds, ranges.length, beatMode?"compact":quality, touch, hardware);
   // Copied clips start on a keyframe (about 1 s apart on phones), so allow ~1 s extra per clip.
   const copyBytes = (length: number, count: number) => (file.size / Math.max(1, duration)) * (length + count);
   const fastBytes = copyBytes(seconds, ranges.length);
   const canPickFile = typeof window !== "undefined" && "showSaveFilePicker" in window;
-  const fastFits = canPickFile || fastBytes <= FAST_MEMORY_LIMIT;
+  // Up to this size the reel is held by the browser, ready to watch; past it, it needs a file to go to.
+  const memoryLimit = fastMemoryLimit(canPickFile, touch && isApple());
+  const fastFits = canPickFile || fastBytes <= memoryLimit;
   // Fast = copy the original video (no re-encode). The default whenever it fits; not for beat reels.
   const fast = !beatMode && (fastChoice ?? fastFits);
   const signature = (beatMode?`beat:${bpm}:${beats}:${v.settings.offset}|`:"normal|")+(fast?"fast":quality)+"|"+selected.map(c=>`${c.id}:${c.start}:${c.end}`).join("|");
@@ -140,7 +140,7 @@ export function Highlights() {
     const name=`${file.name.replace(/\.[^.]+$/,"")}_${single?"clip_"+single.id:"highlights"}_original.mp4`;
     const outputSignature=single?`single:${single.id}|${signature}`:signature;
     // Normally held in memory so it can be watched before saving. Very large reels go straight to disk.
-    const toDisk=canPickFile&&copyBytes(clips.reduce((n,c)=>n+c.end-c.start,0),clips.length)>FAST_MEMORY_LIMIT;
+    const toDisk=canPickFile&&copyBytes(clips.reduce((n,c)=>n+c.end-c.start,0),clips.length)>memoryLimit;
     let writable: Awaited<ReturnType<SaveHandle["createWritable"]>>|null=null;
     let handle: SaveHandle|null=null;
     setError(null); setOutput(null);
@@ -153,17 +153,12 @@ export function Highlights() {
       if (generation.current !== token) return;
       setExporting(true); setProgress(0); setExportStatus("Copying clips");
       const mb = await import("mediabunny");
-      const { exportCopyReel } = await import("@/lib/video/copy-export");
-      const target = writable ? new mb.StreamTarget(writable as unknown as WritableStream<import("mediabunny").StreamTargetChunk>, { chunked: true }) : new mb.BufferTarget();
-      await exportCopyReel(new mb.BlobSource(file), clips, target, p=>{if(generation.current===token)setProgress(p);}, controller.signal);
+      const [{ exportCopyReel }, { fileSource }, { BlobParts }] = await Promise.all([import("@/lib/video/copy-export"), import("@/lib/video/file-source"), import("@/lib/video/blob-target")]);
+      const parts = new BlobParts();
+      const target = new mb.StreamTarget((writable ?? parts.writable) as unknown as WritableStream<import("mediabunny").StreamTargetChunk>, { chunked: true });
+      await exportCopyReel(fileSource(file), clips, target, p=>{if(generation.current===token)setProgress(p);}, controller.signal);
       if (generation.current !== token) return;
-      let blob: Blob;
-      if (handle) blob = await handle.getFile();
-      else {
-        const buffer=(target as InstanceType<typeof mb.BufferTarget>).buffer;
-        if(!buffer)throw new Error("Export produced no file.");
-        blob=new Blob([buffer],{type:"video/mp4"});
-      }
+      const blob = handle ? await handle.getFile() : parts.blob("video/mp4");
       if (generation.current === token) setOutput({blob,url:URL.createObjectURL(blob),signature:outputSignature,name:handle?.name??name,saved:!!handle});
     } catch(err) {
       if (writable) await writable.abort().catch(()=>{});
@@ -223,7 +218,7 @@ export function Highlights() {
           <p className="text-4xl font-semibold tracking-tight tabular-nums text-ink">{clock(seconds)}</p><p className="mt-2 text-sm">{beatMode?beatPlan.cuts.length:selected.length} {beatMode?"beat-timed hits":"selected clips"} · no time limit</p>
           {!beatMode?<div className="mt-4 flex flex-wrap gap-2"><Button size="sm" tone={fast?"gold":"ghost"} disabled={locked} onClick={()=>setFastChoice(true)}>Original quality, fast</Button><Button size="sm" tone={fast?"ghost":"gold"} disabled={locked} onClick={()=>setFastChoice(false)}>Exact 720p</Button></div>:null}
           <p className="mt-3 text-sm">{fast?"Original quality MP4 · clips may start up to a second early":"720p MP4"} · stays on this device</p>
-          <p className="mt-2 text-xs text-mute">Estimated size: {Math.ceil((fast?fastBytes:plan.estimatedBytes)/1e6)} MB{fast&&canPickFile&&fastBytes>FAST_MEMORY_LIMIT?" · large reel, saved straight to a file you choose":""}</p>
+          <p className="mt-2 text-xs text-mute">Estimated size: {Math.ceil((fast?fastBytes:plan.estimatedBytes)/1e6)} MB{fast&&canPickFile&&fastBytes>memoryLimit?" · large reel, saved straight to a file you choose":""}</p>
           <Button className="mt-4 w-full" tone="gold" disabled={pending || locked || !beatReady || !ranges.length || (fast ? !fastFits : !plan.fits)} onClick={()=>void (fast?buildFast():build())}>{exporting?"Making your reel…":"Create highlights"}</Button>
           {exporting ? <p role="status" className="mt-2 text-xs text-mute">{exportStatus} · {Math.round(progress*100)}%</p> : null}
           {exporting ? <div className="mt-3"><Meter value={progress} max={1}/><Button className="mt-2" size="sm" tone="ghost" onClick={()=>{fastAbort.current?.abort();generation.current++;releaseEngine();exportJob.current=false;setExporting(false);setError("Export canceled. Your choices are still here.");}}>Cancel export</Button></div> : null}

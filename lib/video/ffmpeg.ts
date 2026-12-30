@@ -167,7 +167,7 @@ async function execute(ff:FFmpeg,args:string[],failure:string){
 export async function extractAudio(
   file: File,
   onProgress?: (fraction: number) => void,
-): Promise<{ pcm: Int16Array; sampleRate: number; fps: number | null }> {
+): Promise<{ pcm: Int16Array<ArrayBuffer>; sampleRate: number; fps: number | null }> {
   const sampleRate = 16000;
   return withFile(file, async (ff, path) => {
     const handler = ({ progress }: { progress: number }) => onProgress?.(Math.max(0, Math.min(1, progress)));

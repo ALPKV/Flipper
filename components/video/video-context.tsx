@@ -150,7 +150,6 @@ export function VideoProvider({ children }: { children: React.ReactNode }) {
   const [overlay, setOverlay] = useState(true);
   const playerRef = useRef<HTMLVideoElement | null>(null);
   const loadToken = useRef(0);
-  const scanner = useRef<Worker | null>(null);
   const audioAbort = useRef<AbortController | null>(null);
   const scanController = useRef<AbortController | null>(null);
   const [deliveryScan, setDeliveryScan] = useState<DeliveryScan>(EMPTY_SCAN);
@@ -162,7 +161,7 @@ export function VideoProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener("beforeunload",warn);
     return ()=>window.removeEventListener("beforeunload",warn);
   },[file]);
-  useEffect(() => () => { scanner.current?.terminate(); audioAbort.current?.abort(); scanController.current?.abort(); releaseEngine(); }, []);
+  useEffect(() => () => { audioAbort.current?.abort(); scanController.current?.abort(); releaseEngine(); }, []);
 
   const setSetup = useCallback((s: TrackingSetup) => {
     setSetupState(s);
@@ -173,9 +172,7 @@ export function VideoProvider({ children }: { children: React.ReactNode }) {
 
   const clearFile = useCallback(() => {
     loadToken.current++;
-    scanner.current?.terminate();
     audioAbort.current?.abort();
-    scanner.current = null;
     scanController.current?.abort();
     scanController.current = null;
     setDeliveryScan(EMPTY_SCAN);
@@ -218,11 +215,10 @@ export function VideoProvider({ children }: { children: React.ReactNode }) {
       };
       setAudio({ status: "loading", progress: 0, error: null });
       const progress = (p: number) => token === loadToken.current && setAudio((a) => ({ ...a, progress: p }));
-      // Reading the sound is the first 60%, listening for impacts the rest. Only the list of
-      // deliveries is kept; the audio itself is dropped as soon as it has been analysed.
+      // Only the list of impacts is kept; the audio itself is dropped as soon as it has been analysed.
       const audioController = new AbortController();
       audioAbort.current = audioController;
-      import("@/lib/video/native-decode").then(async ({ nativeAudio,inspectRecording }) => {
+      Promise.all([import("@/lib/video/native-decode"), import("@/lib/video/audio-scan")]).then(async ([{ inspectRecording }, { scanSound, findSounds }]) => {
         let info;
         try{info=await inspectRecording(f,audioController.signal);}
         catch(err){
@@ -232,33 +228,22 @@ export function VideoProvider({ children }: { children: React.ReactNode }) {
         if(token!==loadToken.current)throw new DOMException("Canceled","AbortError");
         setMeta(current=>recordingMetadata(current,info));
         if(!info.hasAudio)throw new RecordingInputError("no-audio",NO_AUDIO_MESSAGE);
+        const { signal } = audioController;
         try {
-          const res = await nativeAudio(f, audioController.signal, (p) => progress(p * .6));
-          return { ...res, fps: null as number | null };
+          return { sounds: await scanSound(f, info.duration, signal, progress), fps: null };
         } catch (err) {
-          if (audioController.signal.aborted||err instanceof RecordingInputError) throw err;
-          return extractAudio(f, (p) => progress(p * .6));
+          if (signal.aborted) throw err;
+          console.warn("Fast sound scan unavailable, using the software one:", err);
+          progress(0);
         }
+        const res = await extractAudio(f, (p) => progress(p * .8));
+        if (token !== loadToken.current) throw new DOMException("Canceled", "AbortError");
+        return { sounds: await findSounds(res.pcm, res.sampleRate, signal, (p) => progress(.8 + p * .2)), fps: res.fps };
       })
-        .then(async (res) => {
-          if (token !== loadToken.current) return;
-          const decoded={duration:"duration" in res?Number(res.duration):res.pcm.length/res.sampleRate,width:"width" in res?Number(res.width):0,height:"height" in res?Number(res.height):0};
-          setMeta(current=>recordingMetadata(current,decoded));
-          const impacts = await new Promise<Sound[]>((resolve, reject) => {
-            const worker = new Worker(new URL("../../lib/video/audio-worker.ts", import.meta.url), { type: "module" });
-            scanner.current = worker;
-            const finish = () => { worker.terminate(); if (scanner.current === worker) scanner.current = null; };
-            worker.onmessage = (event) => {
-              if (event.data.progress != null) progress(0.6 + event.data.progress * 0.4);
-              if (event.data.sounds) { finish(); resolve(event.data.sounds); }
-              if (event.data.error) { finish(); reject(new Error(event.data.error)); }
-            };
-            worker.onerror = () => { finish(); reject(new Error("Audio scan stopped. Try opening the video again.")); };
-            worker.postMessage({ pcm: res.pcm.buffer, sampleRate: res.sampleRate }, [res.pcm.buffer]);
-          });
+        .then(({ sounds: impacts, fps }) => {
           if (token !== loadToken.current) return;
           setSounds(impacts);
-          setFps(res.fps);
+          setFps(fps);
           setAudio({ status: "ready", progress: 1, error: null });
         })
         .catch((err: Error) => {

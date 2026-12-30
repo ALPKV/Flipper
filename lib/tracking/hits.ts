@@ -71,8 +71,14 @@ export function selectSounds(sounds: Sound[], noisy = false): Sound[] {
   });
 }
 
-const N = 512;
-const HOP = 128;
+/** Samples in one measurement frame, and between the starts of neighbouring frames. */
+export const WINDOW = 512;
+export const HOP = 128;
+const N = WINDOW;
+export const frameCount = (samples: number) => Math.max(0, Math.floor((samples - N) / HOP) + 1);
+
+/** Per frame: sudden rise of the 1.5–7.5 kHz band, and the loudness of that band and of 100–800 Hz. */
+export type Features = { flux: Float64Array<ArrayBuffer>; hi: Float64Array<ArrayBuffer>; lo: Float64Array<ArrayBuffer> };
 
 /** In-place radix-2 FFT. */
 function fft(re: Float64Array, im: Float64Array, cos: Float64Array, sin: Float64Array) {
@@ -115,16 +121,29 @@ const pause = () => new Promise((r) => setTimeout(r, 0));
 
 /**
  * Every candidate impact in the recording. `pcm` is mono, 16-bit integers or floats in [-1, 1].
- * Gives the browser a breather every few thousand frames so long sessions don't freeze the page.
  */
 export async function findImpacts(
   pcm: Int16Array | Float32Array,
   sampleRate: number,
   onProgress?: (fraction: number) => void,
 ): Promise<Impact[]> {
+  const features = await impactFeatures(pcm, sampleRate, (p) => onProgress?.(p * 0.9));
+  const out = impactsFrom(features, pcm, sampleRate);
+  onProgress?.(1);
+  return out;
+}
+
+/**
+ * The slow part: measures every frame of `pcm`. The first frame has nothing before it to rise from.
+ * Gives the browser a breather every few thousand frames so long sessions don't freeze the page.
+ */
+export async function impactFeatures(
+  pcm: Int16Array | Float32Array,
+  sampleRate: number,
+  onProgress?: (fraction: number) => void,
+): Promise<Features> {
   const scale = pcm instanceof Int16Array ? 1 / 32768 : 1;
-  const frames = Math.max(0, Math.floor((pcm.length - N) / HOP) + 1);
-  const fps = sampleRate / HOP;
+  const frames = frameCount(pcm.length);
   const bin = (hz: number) => Math.round((hz * N) / sampleRate);
   const [hiLoBin, hiHiBin] = [bin(1500), Math.min(N / 2, bin(7500))];
   const [loLoBin, loHiBin] = [Math.max(1, bin(100)), bin(800)];
@@ -146,33 +165,51 @@ export async function findImpacts(
   let curLog = new Float64Array(bandSize);
   const re = new Float64Array(N);
   const im = new Float64Array(N);
-  for (let f = 0; f < frames; f++) {
+  const half = 0.5 / winSum;
+  // Sound is real-valued, so one transform measures two frames: one in the real part, the next in
+  // the imaginary part. They separate by symmetry: X = (Z[k] + Z*[N-k]) / 2, Y = (Z[k] - Z*[N-k]) / 2i.
+  for (let f = 0; f < frames; f += 2) {
+    const pair = f + 1 < frames;
     const off = f * HOP;
     for (let k = 0; k < N; k++) {
       re[k] = pcm[off + k] * scale * win[k];
-      im[k] = 0;
+      im[k] = pair ? pcm[off + HOP + k] * scale * win[k] : 0;
     }
     fft(re, im, cos, sin);
-    let fl = 0;
-    let h = 0;
-    for (let k = hiLoBin; k <= hiHiBin; k++) {
-      const mag = Math.hypot(re[k], im[k]) / winSum;
-      h += mag;
-      const l = Math.log1p(1000 * mag);
-      curLog[k - hiLoBin] = l;
-      if (f > 0) fl += Math.max(0, l - prevLog[k - hiLoBin]);
+    for (let second = 0; second < (pair ? 2 : 1); second++) {
+      const g = f + second, sign = second ? -1 : 1;
+      let fl = 0;
+      let h = 0;
+      for (let k = hiLoBin; k <= hiHiBin; k++) {
+        const m = N - k, x = re[k] + sign * re[m], y = im[k] - sign * im[m];
+        const mag = Math.sqrt(x * x + y * y) * half;
+        h += mag;
+        const l = Math.log1p(1000 * mag);
+        curLog[k - hiLoBin] = l;
+        if (g > 0) fl += Math.max(0, l - prevLog[k - hiLoBin]);
+      }
+      let lsum = 0;
+      for (let k = loLoBin; k <= loHiBin; k++) {
+        const m = N - k, x = re[k] + sign * re[m], y = im[k] - sign * im[m];
+        lsum += Math.sqrt(x * x + y * y) * half;
+      }
+      flux[g] = fl / bandSize;
+      hi[g] = h;
+      lo[g] = lsum;
+      [prevLog, curLog] = [curLog, prevLog];
     }
-    let lsum = 0;
-    for (let k = loLoBin; k <= loHiBin; k++) lsum += Math.hypot(re[k], im[k]) / winSum;
-    flux[f] = fl / bandSize;
-    hi[f] = h;
-    lo[f] = lsum;
-    [prevLog, curLog] = [curLog, prevLog];
-    if (f % 4000 === 3999) {
-      onProgress?.((f / frames) * 0.9);
+    if (f % 4000 === 3998) {
+      onProgress?.(f / frames);
       await pause();
     }
   }
+  return { flux, hi, lo };
+}
+
+/** Picks the impacts out of a whole recording's measurements. */
+export function impactsFrom({ flux, hi, lo }: Features, pcm: Int16Array | Float32Array, sampleRate: number): Impact[] {
+  const frames = flux.length;
+  const fps = sampleRate / HOP;
 
   // Background level: median and median absolute deviation over 3 s, updated every quarter second.
   const half = Math.round(1.5 * fps);
@@ -230,7 +267,6 @@ export async function findImpacts(
       hiLo: Math.log10((peak + 1e-9) / (low + 1e-9)),
     });
   }
-  onProgress?.(1);
   return out;
 }
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { planExport } from "../lib/video/export-plan.ts";
+import { fastMemoryLimit, planExport } from "../lib/video/export-plan.ts";
 import { selectSounds, type Sound } from "../lib/tracking/hits.ts";
 import { track, defaultTrackOptions, type Candidate } from "../lib/tracking/core.ts";
 import { analyzeFrames } from "../lib/tracking/analyze.ts";
@@ -17,6 +17,16 @@ test("all reels use exact encoding instead of keyframe copying", () => {
 test("oversized single-file exports are rejected rather than creating surprise parts", () => {
   assert.equal(planExport(7.5e9, 1800, 1200, 400, "compact", true).fits, false);
   assert.equal(planExport(7.5e9, 1800, 1200, 400, "original", true).fits, false);
+});
+test("a 20-minute session's original-quality reel is allowed by default where there is no save dialog", () => {
+  // 160 clips of 3 s plus up to 1 s of lead-in each: iPhone HEVC at 8 Mbit/s, Android H.264 at 13 Mbit/s.
+  assert.ok(160 * 4 * 1e6 <= fastMemoryLimit(false, true));
+  assert.ok(160 * 4 * 1.66e6 <= fastMemoryLimit(false, false));
+  assert.ok(fastMemoryLimit(true, false) >= 100e6);
+});
+test("a phone's own encoder may make a longer 720p reel than the software engine", () => {
+  assert.equal(planExport(2e9, 1200, 489, 163, "compact", true).fits, false);
+  assert.equal(planExport(2e9, 1200, 489, 163, "compact", true, true).fits, true);
 });
 test("noisy-hall filtering preserves strong impacts while rejecting weak rises and speech", () => {
   const sounds: Sound[] = [

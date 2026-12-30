@@ -32,13 +32,15 @@ an immediate guard prevents a repeated Export invocation from queuing another jo
 
 ## Limits and compatibility
 
-- Limits: **up to 64 GB** in desktop Chrome/Edge (large-file mode: only the sound and the chosen
-  clips are read), **1 GB** on phones and other browsers, and **2 hours** everywhere. Measured on a
-  synthetic 1-hour, 5.1 GB iPhone-format file: sound read in 3.3 s, shots found in 22 s (Node).
-- Export: **Exact 720p** (re-encoded, frame-exact) or **Original quality, fast** (copied without
-  re-encoding; clips can start up to ~1 s early because cuts begin on keyframes). Fast is the default.
-  Up to about 500 MB it is held in memory so you can watch it before saving; bigger reels are written
-  straight to a chosen file (Chrome/Edge only) and played back from there.
+- Limits: **2 hours**, and **up to 64 GB** in any browser with WebCodecs, phones included (only the
+  sound and the chosen clips are read; needs Safari 26 or later on Apple devices). Older browsers keep
+  a **1 GB** limit.
+- Export: **Original quality, fast** (the default: copied without re-encoding; clips can start up to
+  ~1 s early because cuts begin on keyframes) or **Exact 720p** (re-encoded, frame-exact).
+  In Chrome/Edge on a computer, reels up to about 500 MB are held by the browser so you can watch them
+  before saving, and bigger ones are written straight to a file you choose. Browsers without a save
+  dialog hold up to about 1.5 GB (1 GB on iPhone and iPad, an estimate not yet tested on a device).
+- Speed on a 20-minute session: see `SESSION-SPEED.md`.
 - Browser checks: a 3.2-second 1080x1920 H.264 MP4, and an 18-minute, 1.5 GB HEVC file in
   desktop Chrome (analysed; 70-clip fast export made and played back). Real 4K iPhone sessions and
   the save-to-file dialog have not been tested yet. No phone/browser hardware matrix is claimed.

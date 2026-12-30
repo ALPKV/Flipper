@@ -1,11 +1,13 @@
 "use client";
 
-import { Input, ALL_FORMATS, BlobSource, CanvasSink, AudioBufferSink, EncodedPacketSink } from "mediabunny";
+import { Input, ALL_FORMATS, CanvasSink, AudioBufferSink, EncodedPacketSink } from "mediabunny";
 import {validateRecording,RecordingInputError,NO_AUDIO_MESSAGE} from "./input-policy";
+import { mixInto } from "./resample";
+import { fileSource } from "./file-source.ts";
 import { toGray, type Gray } from "../tracking/core";
 import { coverage, motionFraction, type ScanResult } from "../tracking/visual-deliveries";
 
-const open = (file: File) => new Input({ formats: ALL_FORMATS, source: new BlobSource(file) });
+const open = (file: File) => new Input({ formats: ALL_FORMATS, source: fileSource(file) });
 const check = (signal?: AbortSignal) => { if (signal?.aborted) throw new DOMException("Canceled", "AbortError"); };
 
 /** Container metadata is checked before allocating PCM or starting a video render. */
@@ -126,15 +128,7 @@ export async function nativeAudio(file: File, signal: AbortSignal, progress: (p:
       check(signal); seen = true;
       const buffer = item.buffer;
       const channels = Array.from({length: buffer.numberOfChannels}, (_, i) => buffer.getChannelData(i));
-      const from = Math.max(0, Math.ceil(item.timestamp * sampleRate));
-      const to = Math.min(pcm.length, Math.ceil((item.timestamp + buffer.duration) * sampleRate));
-      for (let i = from; i < to; i++) {
-        const pos = Math.max(0, (i / sampleRate - item.timestamp) * buffer.sampleRate);
-        const a = Math.min(buffer.length - 1, Math.floor(pos)), b = Math.min(buffer.length - 1, a + 1);
-        let value = 0;
-        for (const channel of channels) value += channel[a] + (channel[b] - channel[a]) * (pos - a);
-        pcm[i] = Math.max(-32768, Math.min(32767, Math.round(value / channels.length * 32767)));
-      }
+      mixInto(pcm, 0, sampleRate, channels, buffer.sampleRate, item.timestamp);
       progress(Math.min(1, (item.timestamp + buffer.duration) / duration));
     }
     if (!seen) throw new Error("No readable audio.");
